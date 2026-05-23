@@ -1,0 +1,784 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────── CORE ───────────────────────────
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("admin") // admin, user, viewer
+  createdAt DateTime @default(now())
+
+  companies UserCompany[]
+  stats     Stat[]
+
+  @@map("sas_user")
+}
+
+model Company {
+  id        Int      @id @default(autoincrement())
+  name      String
+  division  String
+  gstNumber String?
+  address   String?
+  city      String?
+  state     String?
+  pinCode   String?
+  phone     String?
+  email     String?
+  createdAt DateTime @default(now())
+
+  users           UserCompany[]
+  stats           Stat[]
+  sessions        SessionMaster[]
+  accountGroups   AccountGroup[]
+  accounts        Account[]
+  openingBalances OpeningBalance[]
+  itemGroups      ItemGroup[]
+  itemSubGroups   ItemSubGroup[]
+  items           ItemMaster[]
+  categoryTaxes   CategoryTaxMaster[]
+  hsnSacCodes     HsnSacMaster[]
+  transporters    TransporterMaster[]
+  cities          CityMaster[]
+  hastes          HasteMaster[]
+  salesmen        SalesmanMaster[]
+  purchases       Purchase[]
+  purchaseOrders  PurchaseOrder[]
+  purchaseChallans PurchaseChallan[]
+  purchaseReturns PurchaseReturn[]
+  sales           Sale[]
+  salesOrders     SalesOrder[]
+  salesChallans   SalesChallan[]
+  salesReturns    SaleReturn[]
+  receipts        Receipt[]
+  payments        Payment[]
+  journals        Journal[]
+  debitNotes      DebitNote[]
+  creditNotes     CreditNote[]
+  greyPurchases   GreyPurchase[]
+  millOutwards    MillOutward[]
+  millInwards     MillInward[]
+  handOutwards    HandOutward[]
+  handInwards     HandInward[]
+
+  @@unique([name])
+  @@map("sas_company")
+}
+
+model UserCompany {
+  id            Int      @id @default(autoincrement())
+  userId        Int
+  companyId     Int
+  financialYear String
+  createdAt     DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, companyId, financialYear])
+  @@map("sas_user_company")
+}
+
+model Stat {
+  id            Int      @id @default(autoincrement())
+  userId        Int
+  companyId     Int
+  financialYear String
+  totalSales    Decimal  @default(0) @db.Decimal(15, 2)
+  totalPurchase Decimal  @default(0) @db.Decimal(15, 2)
+  totalExpenses Decimal  @default(0) @db.Decimal(15, 2)
+  profit        Decimal  @default(0) @db.Decimal(15, 2)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, companyId, financialYear])
+  @@map("sas_stat")
+}
+
+// ─────────────────────────── MASTERS ───────────────────────────
+
+model SessionMaster {
+  id            Int      @id @default(autoincrement())
+  companyId     Int
+  financialYear String
+  startDate     DateTime
+  endDate       DateTime
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, financialYear])
+  @@map("sas_session_master")
+}
+
+model AccountGroup {
+  id        Int      @id @default(autoincrement())
+  companyId Int
+  name      String
+  parentId  Int?
+  type      String   // assets, liabilities, income, expense
+  createdAt DateTime @default(now())
+
+  company  Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  parent   AccountGroup? @relation("AccountGroupHierarchy", fields: [parentId], references: [id])
+  children AccountGroup[] @relation("AccountGroupHierarchy")
+  accounts Account[]
+
+  @@unique([companyId, name])
+  @@map("sas_account_group")
+}
+
+model Account {
+  id             Int      @id @default(autoincrement())
+  companyId      Int
+  name           String
+  accountGroupId Int
+  gstNumber      String?
+  address        String?
+  city           String?
+  state          String?
+  pinCode        String?
+  phone          String?
+  email          String?
+  panNumber      String?
+  createdAt      DateTime @default(now())
+
+  company      Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  accountGroup AccountGroup @relation(fields: [accountGroupId], references: [id])
+  openingBalances OpeningBalance[]
+
+  @@unique([companyId, name])
+  @@map("sas_account")
+}
+
+model OpeningBalance {
+  id            Int      @id @default(autoincrement())
+  companyId     Int
+  accountId     Int
+  financialYear String
+  debit         Decimal  @default(0) @db.Decimal(15, 2)
+  credit        Decimal  @default(0) @db.Decimal(15, 2)
+  createdAt     DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, accountId, financialYear])
+  @@map("sas_opening_balance")
+}
+
+model ItemGroup {
+  id        Int      @id @default(autoincrement())
+  companyId Int
+  name      String
+  createdAt DateTime @default(now())
+
+  company   Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  subGroups ItemSubGroup[]
+  items     ItemMaster[]
+
+  @@unique([companyId, name])
+  @@map("sas_item_group")
+}
+
+model ItemSubGroup {
+  id          Int      @id @default(autoincrement())
+  companyId   Int
+  itemGroupId Int
+  name        String
+  createdAt   DateTime @default(now())
+
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  itemGroup ItemGroup  @relation(fields: [itemGroupId], references: [id], onDelete: Cascade)
+  items     ItemMaster[]
+
+  @@unique([companyId, name])
+  @@map("sas_item_sub_group")
+}
+
+model ItemMaster {
+  id             Int      @id @default(autoincrement())
+  companyId      Int
+  name           String
+  itemGroupId    Int
+  itemSubGroupId Int?
+  hsnSacId       Int?
+  unit           String   @default("PCS")
+  rate           Decimal  @default(0) @db.Decimal(15, 2)
+  gstRate        Decimal  @default(0) @db.Decimal(5, 2)
+  openingStock   Decimal  @default(0) @db.Decimal(15, 2)
+  createdAt      DateTime @default(now())
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  itemGroup    ItemGroup     @relation(fields: [itemGroupId], references: [id])
+  itemSubGroup ItemSubGroup? @relation(fields: [itemSubGroupId], references: [id])
+  hsnSac       HsnSacMaster? @relation(fields: [hsnSacId], references: [id])
+
+  @@unique([companyId, name])
+  @@map("sas_item_master")
+}
+
+model CategoryTaxMaster {
+  id        Int      @id @default(autoincrement())
+  companyId Int
+  name      String
+  cgst      Decimal  @default(0) @db.Decimal(5, 2)
+  sgst      Decimal  @default(0) @db.Decimal(5, 2)
+  igst      Decimal  @default(0) @db.Decimal(5, 2)
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, name])
+  @@map("sas_category_tax")
+}
+
+model HsnSacMaster {
+  id          Int      @id @default(autoincrement())
+  companyId   Int
+  code        String
+  description String?
+  gstRate     Decimal  @default(0) @db.Decimal(5, 2)
+  createdAt   DateTime @default(now())
+
+  company Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  items   ItemMaster[]
+
+  @@unique([companyId, code])
+  @@map("sas_hsn_sac")
+}
+
+model TransporterMaster {
+  id        Int      @id @default(autoincrement())
+  companyId Int
+  name      String
+  gstNumber String?
+  vehicleNo String?
+  contact   String?
+  address   String?
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, name])
+  @@map("sas_transporter")
+}
+
+model CityMaster {
+  id        Int      @id @default(autoincrement())
+  companyId Int
+  name      String
+  state     String?
+  pinCode   String?
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, name])
+  @@map("sas_city")
+}
+
+model HasteMaster {
+  id        Int      @id @default(autoincrement())
+  companyId Int
+  name      String
+  details   String?
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, name])
+  @@map("sas_haste")
+}
+
+model SalesmanMaster {
+  id         Int      @id @default(autoincrement())
+  companyId  Int
+  name       String
+  phone      String?
+  commission Decimal  @default(0) @db.Decimal(5, 2)
+  area       String?
+  createdAt  DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, name])
+  @@map("sas_salesman")
+}
+
+// ─────────────────────────── PURCHASE TRANSACTIONS ───────────────────────────
+
+model PurchaseOrder {
+  id            Int      @id @default(autoincrement())
+  companyId     Int
+  voucherNo     String
+  date          DateTime
+  partyName     String
+  financialYear String
+  totalAmount   Decimal  @default(0) @db.Decimal(15, 2)
+  cgst          Decimal  @default(0) @db.Decimal(15, 2)
+  sgst          Decimal  @default(0) @db.Decimal(15, 2)
+  igst          Decimal  @default(0) @db.Decimal(15, 2)
+  grandTotal    Decimal  @default(0) @db.Decimal(15, 2)
+  narration     String?
+  status        String   @default("pending")
+  createdAt     DateTime @default(now())
+
+  company Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  items   PurchaseOrderItem[]
+
+  @@map("sas_purchase_order")
+}
+
+model PurchaseOrderItem {
+  id              Int     @id @default(autoincrement())
+  purchaseOrderId Int
+  itemName        String
+  quantity        Decimal @db.Decimal(15, 2)
+  rate            Decimal @db.Decimal(15, 2)
+  amount          Decimal @db.Decimal(15, 2)
+  gstRate         Decimal @default(0) @db.Decimal(5, 2)
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+
+  @@map("sas_purchase_order_item")
+}
+
+model PurchaseChallan {
+  id            Int      @id @default(autoincrement())
+  companyId     Int
+  voucherNo     String
+  date          DateTime
+  partyName     String
+  financialYear String
+  totalAmount   Decimal  @default(0) @db.Decimal(15, 2)
+  narration     String?
+  createdAt     DateTime @default(now())
+
+  company Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  items   PurchaseChallanItem[]
+
+  @@map("sas_purchase_challan")
+}
+
+model PurchaseChallanItem {
+  id                Int     @id @default(autoincrement())
+  purchaseChallanId Int
+  itemName          String
+  quantity          Decimal @db.Decimal(15, 2)
+  rate              Decimal @db.Decimal(15, 2)
+  amount            Decimal @db.Decimal(15, 2)
+
+  purchaseChallan PurchaseChallan @relation(fields: [purchaseChallanId], references: [id], onDelete: Cascade)
+
+  @@map("sas_purchase_challan_item")
+}
+
+model Purchase {
+  id            Int      @id @default(autoincrement())
+  companyId     Int
+  voucherNo     String
+  date          DateTime
+  partyName     String
+  financialYear String
+  totalAmount   Decimal  @default(0) @db.Decimal(15, 2)
+  cgst          Decimal  @default(0) @db.Decimal(15, 2)
+  sgst          Decimal  @default(0) @db.Decimal(15, 2)
+  igst          Decimal  @default(0) @db.Decimal(15, 2)
+  grandTotal    Decimal  @default(0) @db.Decimal(15, 2)
+  narration     String?
+  createdAt     DateTime @default(now())
+
+  company Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  items   PurchaseItem[]
+
+  @@map("sas_purchase")
+}
+
+model PurchaseItem {
+  id         Int     @id @default(autoincrement())
+  purchaseId Int
+  itemName   String
+  hsnCode    String?
+  quantity   Decimal @db.Decimal(15, 2)
+  rate       Decimal @db.Decimal(15, 2)
+  amount     Decimal @db.Decimal(15, 2)
+  gstRate    Decimal @default(0) @db.Decimal(5, 2)
+
+  purchase Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+
+  @@map("sas_purchase_item")
+}
+
+model PurchaseReturn {
+  id            Int      @id @default(autoincrement())
+  companyId     Int
+  voucherNo     String
+  date          DateTime
+  partyName     String
+  financialYear String
+  totalAmount   Decimal  @default(0) @db.Decimal(15, 2)
+  cgst          Decimal  @default(0) @db.Decimal(15, 2)
+  sgst          Decimal  @default(0) @db.Decimal(15, 2)
+  igst          Decimal  @default(0) @db.Decimal(15, 2)
+  grandTotal    Decimal  @default(0) @db.Decimal(15, 2)
+  narration     String?
+  createdAt     DateTime @default(now())
+
+  company Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  items   PurchaseReturnItem[]
+
+  @@map("sas_purchase_return")
+}
+
+model PurchaseReturnItem {
+  id               Int     @id @default(autoincrement())
+  purchaseReturnId Int
+  itemName         String
+  hsnCode          String?
+  quantity         Decimal @db.Decimal(15, 2)
+  rate             Decimal @db.Decimal(15, 2)
+  amount           Decimal @db.Decimal(15, 2)
+  gstRate          Decimal @default(0) @db.Decimal(5, 2)
+
+  purchaseReturn PurchaseReturn @relation(fields: [purchaseReturnId], references: [id], onDelete: Cascade)
+
+  @@map("sas_purchase_return_item")
+}
+
+// ─────────────────────────── SALES TRANSACTIONS ───────────────────────────
+
+model SalesOrder {
+  id            Int      @id @default(autoincrement())
+  companyId     Int
+  voucherNo     String
+  date          DateTime
+  partyName     String
+  financialYear String
+  totalAmount   Decimal  @default(0) @db.Decimal(15, 2)
+  cgst          Decimal  @default(0) @db.Decimal(15, 2)
+  sgst          Decimal  @default(0) @db.Decimal(15, 2)
+  igst          Decimal  @default(0) @db.Decimal(15, 2)
+  grandTotal    Decimal  @default(0) @db.Decimal(15, 2)
+  narration     String?
+  status        String   @default("pending")
+  createdAt     DateTime @default(now())
+
+  company Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  items   SalesOrderItem[]
+
+  @@map("sas_sales_order")
+}
+
+model SalesOrderItem {
+  id           Int     @id @default(autoincrement())
+  salesOrderId Int
+  itemName     String
+  quantity     Decimal @db.Decimal(15, 2)
+  rate         Decimal @db.Decimal(15, 2)
+  amount       Decimal @db.Decimal(15, 2)
+  gstRate      Decimal @default(0) @db.Decimal(5, 2)
+
+  salesOrder SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+
+  @@map("sas_sales_order_item")
+}
+
+model SalesChallan {
+  id            Int      @id @default(autoincrement())
+  companyId     Int
+  voucherNo     String
+  date          DateTime
+  partyName     String
+  financialYear String
+  totalAmount   Decimal  @default(0) @db.Decimal(15, 2)
+  narration     String?
+  createdAt     DateTime @default(now())
+
+  company Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  items   SalesChallanItem[]
+
+  @@map("sas_sales_challan")
+}
+
+model SalesChallanItem {
+  id             Int     @id @default(autoincrement())
+  salesChallanId Int
+  itemName       String
+  quantity       Decimal @db.Decimal(15, 2)
+  rate           Decimal @db.Decimal(15, 2)
+  amount         Decimal @db.Decimal(15, 2)
+
+  salesChallan SalesChallan @relation(fields: [salesChallanId], references: [id], onDelete: Cascade)
+
+  @@map("sas_sales_challan_item")
+}
+
+model Sale {
+  id            Int      @id @default(autoincrement())
+  companyId     Int
+  voucherNo     String
+  date          DateTime
+  partyName     String
+  financialYear String
+  totalAmount   Decimal  @default(0) @db.Decimal(15, 2)
+  cgst          Decimal  @default(0) @db.Decimal(15, 2)
+  sgst          Decimal  @default(0) @db.Decimal(15, 2)
+  igst          Decimal  @default(0) @db.Decimal(15, 2)
+  grandTotal    Decimal  @default(0) @db.Decimal(15, 2)
+  narration     String?
+  createdAt     DateTime @default(now())
+
+  company Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  items   SaleItem[]
+
+  @@map("sas_sale")
+}
+
+model SaleItem {
+  id       Int     @id @default(autoincrement())
+  saleId   Int
+  itemName String
+  hsnCode  String?
+  quantity Decimal @db.Decimal(15, 2)
+  rate     Decimal @db.Decimal(15, 2)
+  amount   Decimal @db.Decimal(15, 2)
+  gstRate  Decimal @default(0) @db.Decimal(5, 2)
+
+  sale Sale @relation(fields: [saleId], references: [id], onDelete: Cascade)
+
+  @@map("sas_sale_item")
+}
+
+model SaleReturn {
+  id            Int      @id @default(autoincrement())
+  companyId     Int
+  voucherNo     String
+  date          DateTime
+  partyName     String
+  financialYear String
+  totalAmount   Decimal  @default(0) @db.Decimal(15, 2)
+  cgst          Decimal  @default(0) @db.Decimal(15, 2)
+  sgst          Decimal  @default(0) @db.Decimal(15, 2)
+  igst          Decimal  @default(0) @db.Decimal(15, 2)
+  grandTotal    Decimal  @default(0) @db.Decimal(15, 2)
+  narration     String?
+  createdAt     DateTime @default(now())
+
+  company Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  items   SaleReturnItem[]
+
+  @@map("sas_sale_return")
+}
+
+model SaleReturnItem {
+  id           Int     @id @default(autoincrement())
+  saleReturnId Int
+  itemName     String
+  hsnCode      String?
+  quantity     Decimal @db.Decimal(15, 2)
+  rate         Decimal @db.Decimal(15, 2)
+  amount       Decimal @db.Decimal(15, 2)
+  gstRate      Decimal @default(0) @db.Decimal(5, 2)
+
+  saleReturn SaleReturn @relation(fields: [saleReturnId], references: [id], onDelete: Cascade)
+
+  @@map("sas_sale_return_item")
+}
+
+// ─────────────────────────── ACCOUNTING TRANSACTIONS ───────────────────────────
+
+model Receipt {
+  id            Int      @id @default(autoincrement())
+  companyId     Int
+  voucherNo     String
+  date          DateTime
+  partyName     String
+  financialYear String
+  amount        Decimal  @db.Decimal(15, 2)
+  mode          String   @default("cash") // cash, bank, cheque
+  narration     String?
+  createdAt     DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("sas_receipt")
+}
+
+model Payment {
+  id            Int      @id @default(autoincrement())
+  companyId     Int
+  voucherNo     String
+  date          DateTime
+  partyName     String
+  financialYear String
+  amount        Decimal  @db.Decimal(15, 2)
+  mode          String   @default("cash")
+  narration     String?
+  createdAt     DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("sas_payment")
+}
+
+model Journal {
+  id            Int      @id @default(autoincrement())
+  companyId     Int
+  voucherNo     String
+  date          DateTime
+  financialYear String
+  debitAccount  String
+  creditAccount String
+  amount        Decimal  @db.Decimal(15, 2)
+  narration     String?
+  createdAt     DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("sas_journal")
+}
+
+model DebitNote {
+  id            Int      @id @default(autoincrement())
+  companyId     Int
+  voucherNo     String
+  date          DateTime
+  partyName     String
+  financialYear String
+  amount        Decimal  @db.Decimal(15, 2)
+  cgst          Decimal  @default(0) @db.Decimal(15, 2)
+  sgst          Decimal  @default(0) @db.Decimal(15, 2)
+  igst          Decimal  @default(0) @db.Decimal(15, 2)
+  grandTotal    Decimal  @default(0) @db.Decimal(15, 2)
+  narration     String?
+  createdAt     DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("sas_debit_note")
+}
+
+model CreditNote {
+  id            Int      @id @default(autoincrement())
+  companyId     Int
+  voucherNo     String
+  date          DateTime
+  partyName     String
+  financialYear String
+  amount        Decimal  @db.Decimal(15, 2)
+  cgst          Decimal  @default(0) @db.Decimal(15, 2)
+  sgst          Decimal  @default(0) @db.Decimal(15, 2)
+  igst          Decimal  @default(0) @db.Decimal(15, 2)
+  grandTotal    Decimal  @default(0) @db.Decimal(15, 2)
+  narration     String?
+  createdAt     DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("sas_credit_note")
+}
+
+// ─────────────────────────── INVENTORY ───────────────────────────
+
+model GreyPurchase {
+  id            Int      @id @default(autoincrement())
+  companyId     Int
+  voucherNo     String
+  date          DateTime
+  partyName     String
+  financialYear String
+  itemName      String
+  quantity      Decimal  @db.Decimal(15, 2)
+  rate          Decimal  @db.Decimal(15, 2)
+  amount        Decimal  @db.Decimal(15, 2)
+  narration     String?
+  createdAt     DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("sas_grey_purchase")
+}
+
+model MillOutward {
+  id            Int      @id @default(autoincrement())
+  companyId     Int
+  voucherNo     String
+  date          DateTime
+  millName      String
+  financialYear String
+  itemName      String
+  quantity      Decimal  @db.Decimal(15, 2)
+  narration     String?
+  createdAt     DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("sas_mill_outward")
+}
+
+model MillInward {
+  id            Int      @id @default(autoincrement())
+  companyId     Int
+  voucherNo     String
+  date          DateTime
+  millName      String
+  financialYear String
+  itemName      String
+  quantity      Decimal  @db.Decimal(15, 2)
+  processCharge Decimal  @default(0) @db.Decimal(15, 2)
+  narration     String?
+  createdAt     DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("sas_mill_inward")
+}
+
+model HandOutward {
+  id            Int      @id @default(autoincrement())
+  companyId     Int
+  voucherNo     String
+  date          DateTime
+  partyName     String
+  financialYear String
+  itemName      String
+  quantity      Decimal  @db.Decimal(15, 2)
+  narration     String?
+  createdAt     DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("sas_hand_outward")
+}
+
+model HandInward {
+  id            Int      @id @default(autoincrement())
+  companyId     Int
+  voucherNo     String
+  date          DateTime
+  partyName     String
+  financialYear String
+  itemName      String
+  quantity      Decimal  @db.Decimal(15, 2)
+  processCharge Decimal  @default(0) @db.Decimal(15, 2)
+  narration     String?
+  createdAt     DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("sas_hand_inward")
+}
