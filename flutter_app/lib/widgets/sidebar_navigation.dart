@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../providers/providers.dart';
+import 'app_shell_scope.dart';
 
 /// Sidebar Navigation widget for desktop and mobile layout
 class SidebarNavigation extends ConsumerWidget {
@@ -9,15 +10,15 @@ class SidebarNavigation extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Drawer(
-      child: Container(
-        color: const Color(0xFF1e3c72),
-        child: Column(
-          children: [
-            // Header
-            DrawerHeader(
-              decoration: BoxDecoration(color: const Color(0xFF1e3c72).withValues(alpha: 0.8)),
-              child: Column(
+    // Material (not ColoredBox/Container) so ListTile ink splashes and hover work.
+    return Material(
+      color: const Color(0xFF1e3c72),
+      child: Column(
+        children: [
+          // Header
+          DrawerHeader(
+            decoration: BoxDecoration(color: const Color(0xFF1e3c72).withValues(alpha: 0.8)),
+            child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
@@ -144,7 +145,6 @@ class SidebarNavigation extends ConsumerWidget {
             ),
           ],
         ),
-      ),
     );
   }
 
@@ -154,7 +154,7 @@ class SidebarNavigation extends ConsumerWidget {
       title: Text(label, style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontWeight: FontWeight.w500)),
       onTap: () {
         if (MediaQuery.of(context).size.width < 800) {
-          Navigator.pop(context); // Close drawer on mobile
+          closeNavigationDrawer(context);
         }
         context.go(path);
       },
@@ -164,7 +164,15 @@ class SidebarNavigation extends ConsumerWidget {
 
   Widget _buildExpansionTile({required IconData icon, required String label, required List<Widget> children}) {
     return Theme(
-      data: ThemeData().copyWith(dividerColor: Colors.transparent),
+      data: ThemeData.dark().copyWith(
+        dividerColor: Colors.transparent,
+        expansionTileTheme: const ExpansionTileThemeData(
+          iconColor: Colors.white,
+          collapsedIconColor: Colors.white70,
+          textColor: Colors.white,
+          collapsedTextColor: Colors.white,
+        ),
+      ),
       child: ExpansionTile(
         leading: Icon(icon, color: Colors.white.withValues(alpha: 0.8)),
         title: Text(label, style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontWeight: FontWeight.w500)),
@@ -181,7 +189,7 @@ class SidebarNavigation extends ConsumerWidget {
       title: Text(label, style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 13)),
       onTap: () {
         if (MediaQuery.of(context).size.width < 800) {
-          Navigator.pop(context); // Close drawer on mobile
+          closeNavigationDrawer(context);
         }
         context.go(path);
       },

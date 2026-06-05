@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_shell_scope.dart';
 
 /// Reusable professional screen shell for all CRUD/list screens in SAS App.
 /// Provides consistent AppBar, gradient header, search bar, FAB, and responsive layout.
@@ -22,23 +23,44 @@ class SasScreenShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final shell = AppShellScope.maybeOf(context);
+
     return Scaffold(
       backgroundColor: const Color(0xFFF3F4F6),
       appBar: AppBar(
-        title: Row(
-          children: [
-            Icon(icon, color: Colors.white, size: 22),
-            const SizedBox(width: 10),
-            Text(
-              title,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-                color: Colors.white,
-                letterSpacing: 0.5,
+        automaticallyImplyLeading: shell == null,
+        leading: shell != null && shell.hasDrawer
+            ? IconButton(
+                icon: const Icon(Icons.menu),
+                tooltip: 'Open menu',
+                onPressed: shell.openDrawer,
+              )
+            : null,
+        title: LayoutBuilder(
+          builder: (context, constraints) {
+            return SizedBox(
+              width: constraints.maxWidth,
+              child: Row(
+                children: [
+                  Icon(icon, color: Colors.white, size: 22),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                        color: Colors.white,
+                        letterSpacing: 0.5,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+            );
+          },
         ),
         elevation: 3,
         flexibleSpace: Container(
@@ -137,22 +159,35 @@ class SasDataCard extends StatelessWidget {
                           ],
                         ),
                       )
-                    : SingleChildScrollView(
-                        scrollDirection: Axis.vertical,
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: DataTable(
-                            headingRowColor: WidgetStateProperty.all(const Color(0xFF1e3c72).withValues(alpha: 0.05)),
-                            headingTextStyle: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF1e3c72),
-                              fontSize: 13,
+                    : LayoutBuilder(
+                        builder: (context, constraints) {
+                          final tableWidth = constraints.maxWidth < 720
+                              ? 720.0
+                              : constraints.maxWidth;
+                          return SingleChildScrollView(
+                            scrollDirection: Axis.vertical,
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(minWidth: tableWidth),
+                                child: DataTable(
+                                  columnSpacing: 20,
+                                  headingRowColor: WidgetStateProperty.all(
+                                    const Color(0xFF1e3c72).withValues(alpha: 0.05),
+                                  ),
+                                  headingTextStyle: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF1e3c72),
+                                    fontSize: 13,
+                                  ),
+                                  dataTextStyle: const TextStyle(fontSize: 13, color: Colors.black87),
+                                  columns: columns,
+                                  rows: rows,
+                                ),
+                              ),
                             ),
-                            dataTextStyle: const TextStyle(fontSize: 13, color: Colors.black87),
-                            columns: columns,
-                            rows: rows,
-                          ),
-                        ),
+                          );
+                        },
                       ),
           ),
         ],

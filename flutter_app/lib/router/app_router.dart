@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../screens/auth/login_screen.dart';
-import '../widgets/sidebar_navigation.dart';
+import '../widgets/app_shell.dart';
 import '../screens/company/select_company_screen.dart';
 import '../screens/dashboard/dashboard_screen.dart';
 import '../screens/masters/session_master_screen.dart';
@@ -62,23 +62,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       // ─── Shell Route for Dashboard & All Screens ───
       ShellRoute(
-        builder: (context, state, child) {
-          return Scaffold(
-            body: Row(
-              children: [
-                // Persistent Sidebar on Desktop/Tablet
-                if (MediaQuery.of(context).size.width >= 800)
-                  const SizedBox(width: 250, child: SidebarNavigation()),
-                // Main Content Area
-                Expanded(child: child),
-              ],
-            ),
-            // Drawer for Mobile
-            drawer: MediaQuery.of(context).size.width < 800
-                ? const SidebarNavigation()
-                : null,
-          );
-        },
+        builder: (context, state, child) => AppShell(child: child),
         routes: [
           // ─── Dashboard (receives company + year via extra) ───
           GoRoute(

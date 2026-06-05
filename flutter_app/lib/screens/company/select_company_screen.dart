@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../providers/providers.dart';
-import '../dashboard/dashboard_screen.dart';
 import '../auth/login_screen.dart';
 
 /// Professional "Select Company" Screen
@@ -59,49 +59,67 @@ class _SelectCompanyScreenState extends ConsumerState<SelectCompanyScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
-          children: [
-            Icon(Icons.business_center, color: Colors.white),
-            SizedBox(width: 10),
-            Text(
-              'Select Company',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 20,
-                letterSpacing: 0.5,
-                color: Colors.white,
+        // AppBar passes loose max-width to title; constrain explicitly so Row can shrink.
+        title: LayoutBuilder(
+          builder: (context, constraints) {
+            return SizedBox(
+              width: constraints.maxWidth,
+              child: Row(
+                children: [
+                  const Icon(Icons.business_center, color: Colors.white, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Select Company',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: isMobile ? 16 : 20,
+                        letterSpacing: 0.5,
+                        color: Colors.white,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+            );
+          },
         ),
         elevation: 4,
         backgroundColor: const Color(0xFF1e3c72),
         foregroundColor: Colors.white,
+        // User name is shown in the body; hide app bar actions on narrow widths so the title has room.
         actions: [
-          // User Badge
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Chip(
-              avatar: CircleAvatar(
-                backgroundColor: const Color(0xFF2a5298),
-                child: Text(
-                  auth.user!.name[0].toUpperCase(),
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11),
+          if (!isMobile)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Chip(
+                avatar: CircleAvatar(
+                  backgroundColor: const Color(0xFF2a5298),
+                  child: Text(
+                    auth.user!.name[0].toUpperCase(),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 11,
+                    ),
+                  ),
                 ),
-              ),
-              label: Text(
-                auth.user!.name,
-                style: const TextStyle(
-                  color: Color(0xFF1e3c72),
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
+                label: Text(
+                  auth.user!.name,
+                  style: const TextStyle(
+                    color: Color(0xFF1e3c72),
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
+                backgroundColor: Colors.white.withValues(alpha: 0.95),
+                side: BorderSide.none,
+                padding: EdgeInsets.zero,
               ),
-              backgroundColor: Colors.white.withValues(alpha: 0.95),
-              side: BorderSide.none,
-              padding: EdgeInsets.zero,
             ),
-          ),
         ],
       ),
       body: Container(
@@ -542,15 +560,12 @@ class _SelectCompanyScreenState extends ConsumerState<SelectCompanyScreen> {
                         final success = await notifier.confirmSelection(userId);
 
                         if (success && context.mounted) {
-                          // Navigate to Dashboard Screen passing parameters explicitly as requested in the prompt
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => DashboardScreen(
-                                company: companyState.selectedCompany!,
-                                financialYear: companyState.selectedFinancialYear,
-                              ),
-                            ),
+                          context.go(
+                            '/dashboard',
+                            extra: {
+                              'company': companyState.selectedCompany!,
+                              'financialYear': companyState.selectedFinancialYear,
+                            },
                           );
                         }
                       },

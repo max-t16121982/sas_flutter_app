@@ -5,6 +5,7 @@ import '../../providers/providers.dart';
 import '../../models/models.dart';
 import '../auth/login_screen.dart';
 import '../../widgets/stat_card.dart';
+import '../../widgets/app_shell_scope.dart';
 import '../../widgets/sidebar_navigation.dart';
 
 /// Professional Dashboard Screen with responsive design
@@ -379,6 +380,8 @@ class DashboardScreen extends ConsumerWidget {
     final dashboardState = ref.watch(dashboardProvider);
     final isMobile = MediaQuery.of(context).size.width < 600;
     final isTablet = MediaQuery.of(context).size.width >= 600 && MediaQuery.of(context).size.width < 1200;
+    final shell = AppShellScope.maybeOf(context);
+    final useShellLayout = shell != null;
 
     if (!auth.isAuthenticated || auth.user == null) {
       return Scaffold(
@@ -577,6 +580,14 @@ class DashboardScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: const Color(0xFFF3F4F6),
       appBar: AppBar(
+        automaticallyImplyLeading: !useShellLayout,
+        leading: useShellLayout && shell.hasDrawer
+            ? IconButton(
+                icon: const Icon(Icons.menu),
+                tooltip: 'Open menu',
+                onPressed: shell.openDrawer,
+              )
+            : null,
         title: Row(
           children: [
             const Icon(Icons.analytics_outlined, color: Colors.white),
@@ -681,21 +692,18 @@ class DashboardScreen extends ConsumerWidget {
           ),
         ],
       ),
-      drawer: isMobile ? const SidebarNavigation() : null,
-      body: isMobile
+      drawer: !useShellLayout && isMobile ? const Drawer(child: SidebarNavigation()) : null,
+      body: useShellLayout
           ? mainContent
-          : Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(
-                  width: 250,
-                  child: SidebarNavigation(),
+          : isMobile
+              ? mainContent
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(width: 250, child: SidebarNavigation()),
+                    Expanded(child: mainContent),
+                  ],
                 ),
-                Expanded(
-                  child: mainContent,
-                ),
-              ],
-            ),
     );
   }
 }
